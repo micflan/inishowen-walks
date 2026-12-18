@@ -2,28 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inishowen walk planner</title>
+  <meta name="description" content="Best times this week for walks around Inishowen, from tides, daylight and the forecast.">
+  <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1a1c" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Walks">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/app.css">
   <!-- SunCalc is a classic script: it defines window.SunCalc for daylight.js -->
   <script src="vendor/suncalc.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Inishowen walk planner</h1>
-    <p id="status">Loading…</p>
+  <header class="top">
+    <div>
+      <h1>Inishowen walks</h1>
+      <p id="status" class="status" role="status">Loading…</p>
+    </div>
+    <div class="actions">
+      <button id="install" class="pill" hidden>Install</button>
+      <button id="refresh" class="icon-btn" aria-label="Refresh forecast">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
   </header>
+
   <main>
-    <section>
-      <h2>Best windows this week</h2>
-      <ol id="best"></ol>
+    <section aria-labelledby="best-h">
+      <h2 id="best-h">Best windows</h2>
+      <ol id="best" class="best"></ol>
     </section>
-    <section>
-      <h2>Walks</h2>
-      <div id="week"></div>
+
+    <section aria-labelledby="week-h">
+      <div class="section-head">
+        <h2 id="week-h">This week</h2>
+        <p class="legend" aria-hidden="true">
+          <span>worse</span><i data-b="1"></i><i data-b="2"></i><i data-b="3"></i><i data-b="4"></i><span>better</span>
+        </p>
+      </div>
+      <div id="week" class="walks"></div>
     </section>
-    <section id="detail" hidden></section>
   </main>
+
+  <dialog id="detail" class="sheet" aria-labelledby="detail-title"></dialog>
+
+  <div id="update" class="toast" role="status" hidden>
+    <span>New version available</span>
+    <button class="pill">Reload</button>
+  </div>
 </body>
 </html>

@@ -1,27 +1,61 @@
-// Drawing: the "best windows" list, a 7-day colour strip per walk, and a detail panel.
-// Plain DOM, built with a tiny h() helper. No framework.
+// Drawing the page: best windows, a week view per walk, and an hour-by-hour sheet.
+// Plain DOM built with a tiny h() helper. Text always goes in as text, never as HTML.
+// Colours live in css/app.css: elements just carry a score band in data-b (0–4).
 
-const TZ = 'Europe/Dublin';
+import { TZ, FIRST_HOUR, LAST_HOUR } from './config.js';
+
 const fmtTime = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-const fmtDay = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, weekday: 'short', day: 'numeric' });
-const dayKey = t => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t); // YYYY-MM-DD
+const fmtWeekday = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, weekday: 'short' });
+const fmtShort = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, weekday: 'short', day: 'numeric' });
+const fmtLong = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+const fmtHour = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' });
+const fmtKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }); // YYYY-MM-DD
+const dayKey = t => fmtKey.format(t);
 
 const BEST_COUNT = 5;
+const $ = id => document.getElementById(id);
 
-let selected = null; // { walkId, day }
+let results = [];
+let handlers = {};
+let open = null; // { walkId, day } shown in the sheet
 
-export function setStatus(text) {
-  document.getElementById('status').textContent = text;
+// Score → colour band: 0 ruled out, then four steps.
+const band = s => (s === 0 ? 0 : s < 40 ? 1 : s < 60 ? 2 : s < 80 ? 3 : 4);
+
+// "Today", "Tomorrow" or "Sat 19".
+function dayLabel(t) {
+  const now = Date.now();
+  if (dayKey(t) === dayKey(now)) return 'Today';
+  if (dayKey(t) === dayKey(now + 864e5)) return 'Tomorrow';
+  return fmtShort.format(t);
 }
 
-export function render(results, handlers) {
-  renderBest(results);
-  renderWeek(results, handlers);
-  if (selected) renderDetail(results, handlers);
+// "14:05" today, otherwise "Thu 14:05". Used for the status line.
+export function describeTime(t) {
+  return dayKey(t) === dayKey(Date.now()) ? fmtTime.format(t) : `${fmtWeekday.format(t)} ${fmtTime.format(t)}`;
 }
 
-// Top-scoring windows, at most one per walk per day so the list isn't five hours of the same walk.
-function renderBest(results) {
+export function setStatus(text, tone = '') {
+  const el = $('status');
+  el.textContent = text;
+  el.dataset.tone = tone;
+}
+
+export function setBusy(busy) {
+  $('refresh').classList.toggle('spinning', busy);
+  $('refresh').disabled = busy;
+}
+
+export function render(newResults, newHandlers) {
+  results = newResults;
+  handlers = newHandlers;
+  renderBest();
+  renderWeek();
+  if (open && $('detail').open) renderDetail();
+}
+
+// Top-scoring windows, at most one per walk per day.
+function renderBest() {
   const seen = new Set();
   const picks = results
     .flatMap(({ walk, slots }) => slots.map(s => ({ walk, ...s })))
@@ -35,68 +69,135 @@ function renderBest(results) {
     })
     .slice(0, BEST_COUNT);
 
-  const list = document.getElementById('best');
-  list.replaceChildren(...(picks.length
+  $('best').replaceChildren(...(picks.length
     ? picks.map(s => h('li', {},
-        h('strong', {}, s.walk.name), ` — ${fmtDay.format(s.t)} ${fmtTime.format(s.t)} `,
-        h('span', { class: 'score' }, String(s.score)),
-        h('div', { class: 'reasons' }, s.reasons.join(' · '))))
-    : [h('li', {}, 'No good windows this week.')]));
+        h('button', { class: 'window', onclick: () => openDetail(s.walk.id, dayKey(s.t)) },
+          h('span', { class: 'when' },
+            h('span', { class: 'day' }, dayLabel(s.t)),
+            h('span', { class: 'time' }, fmtTime.format(s.t))),
+          h('span', { class: 'what' },
+            h('span', { class: 'name' }, s.walk.name),
+            h('span', { class: 'why' }, s.reasons.join(' · '))),
+          chip(s.score))))
+    : [h('li', { class: 'empty' }, 'No good windows this week.')]));
 }
 
-// One row per walk; within it, one group of hourly cells per day.
-function renderWeek(results, handlers) {
-  const rows = results.map(({ walk, slots }) => {
-    const days = groupBy(slots, s => dayKey(s.t));
-    return h('div', { class: 'walk-row' },
-      h('div', { class: 'walk-name' }, walk.name),
-      h('div', { class: 'days' }, ...[...days].map(([day, daySlots]) =>
-        h('button', {
-          class: 'day' + (selected?.walkId === walk.id && selected?.day === day ? ' selected' : ''),
-          title: fmtDay.format(daySlots[0].t),
-          onclick: () => { selected = { walkId: walk.id, day }; render(results, handlers); },
+// One card per walk: seven days, each with its best score and an hour-by-hour strip.
+function renderWeek() {
+  $('week').replaceChildren(...results.map(({ walk, slots }) => {
+    const days = [...groupBy(slots, s => dayKey(s.t))];
+    return h('article', { class: 'walk' },
+      h('header', {},
+        h('h3', {}, walk.name),
+        h('span', { class: 'meta' }, walkMeta(walk))),
+      h('div', { class: 'days' }, ...days.map(([day, daySlots]) => {
+        const best = Math.max(...daySlots.map(s => s.score));
+        return h('button', {
+          class: 'day',
+          'aria-label': `${walk.name}, ${fmtShort.format(daySlots[0].t)}: best ${best || 'none'}`,
+          onclick: () => openDetail(walk.id, day),
         },
-          h('span', { class: 'day-label' }, fmtDay.format(daySlots[0].t)),
-          h('span', { class: 'cells' }, ...daySlots.map(s =>
-            h('span', { class: 'cell', style: `background:${colour(s.score)}`,
-              title: `${fmtTime.format(s.t)}: ${s.score} — ${s.reasons.join(', ')}` })))))));
-  });
-  document.getElementById('week').replaceChildren(...rows);
+          h('span', { class: 'wd' }, fmtWeekday.format(daySlots[0].t)),
+          h('span', { class: 'best', 'data-b': band(best) }, best ? String(best) : '–'),
+          strip(daySlots));
+      })));
+  }));
 }
 
-// Hour-by-hour table for the selected walk and day, plus the tide offset setting.
-function renderDetail(results, { onOffsetChange }) {
-  const panel = document.getElementById('detail');
-  const result = results.find(r => r.walk.id === selected.walkId);
-  if (!result) { panel.hidden = true; return; }
-  const { walk, slots } = result;
-  const daySlots = slots.filter(s => dayKey(s.t) === selected.day);
-
-  const offsetInput = h('input', { type: 'number', step: '5', value: String(walk.tideOffsetMin ?? 0) });
-  const offsetForm = walk.tideStation
-    ? h('form', { onsubmit: e => { e.preventDefault(); onOffsetChange(walk.id, Number(offsetInput.value)); } },
-        h('label', {}, 'Tide offset (minutes, + = later than station) ', offsetInput),
-        h('button', { type: 'submit' }, 'Save'))
-    : h('p', {}, 'No tide station: tide is ignored for this walk.');
-
-  panel.replaceChildren(
-    h('h2', {}, `${walk.name} — ${daySlots[0] ? fmtDay.format(daySlots[0].t) : ''}`),
-    walk.notes ? h('p', { class: 'notes' }, walk.notes) : '',
-    offsetForm,
-    h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, 'Time'), h('th', {}, 'Score'), h('th', {}, 'Low water'), h('th', {}, 'Why'))),
-      h('tbody', {}, ...daySlots.map(s => h('tr', {},
-        h('td', {}, fmtTime.format(s.t)),
-        h('td', { style: `background:${colour(s.score)}` }, String(s.score)),
-        h('td', {}, s.lowAt ? fmtTime.format(s.lowAt) : '—'),
-        h('td', {}, s.reasons.join(', ')))))));
-  panel.hidden = false;
+// Hourly cells placed by hour of day, so a part day (today) lines up with the others.
+function strip(daySlots) {
+  return h('span', { class: 'strip', 'aria-hidden': 'true' }, ...daySlots.map(s =>
+    h('i', { 'data-b': band(s.score), style: `grid-column:${Number(fmtHour.format(s.t)) - FIRST_HOUR + 1}` })));
 }
 
-// 0 → grey, then red → amber → green as the score rises.
-function colour(score) {
-  if (score === 0) return '#ddd';
-  return `hsl(${Math.round(score * 1.2)}, 65%, 55%)`;
+function walkMeta(walk) {
+  return [
+    walk.needsLowTide ? 'Low tide' : walk.tideStation ? 'Any tide' : 'Inland',
+    walk.maxGustKmh ? `gusts ≤ ${walk.maxGustKmh} km/h` : null,
+  ].filter(Boolean).join(' · ');
+}
+
+function openDetail(walkId, day) {
+  open = { walkId, day };
+  renderDetail();
+  const sheet = $('detail');
+  if (!sheet.open) sheet.showModal();
+}
+
+// The sheet: day picker, low water times, daylight hours with scores, notes, tide offset.
+function renderDetail() {
+  const sheet = $('detail');
+  const result = results.find(r => r.walk.id === open.walkId);
+  if (!result) { sheet.close(); return; }
+  const { walk, slots, extremes } = result;
+
+  const days = [...groupBy(slots, s => dayKey(s.t))];
+  if (!days.some(([k]) => k === open.day)) open.day = days[0]?.[0];
+  const daySlots = days.find(([k]) => k === open.day)?.[1] ?? [];
+  const lit = daySlots.filter(s => s.reasons[0] !== 'dark');
+  const lows = extremes.filter(e => e.type === 'LOW' && dayKey(e.t) === open.day);
+
+  // Everything sits in .sheet-body, so a click on the <dialog> itself means the backdrop.
+  sheet.replaceChildren(h('div', { class: 'sheet-body' },
+    h('div', { class: 'sheet-head' },
+      h('div', {},
+        h('h2', { id: 'detail-title' }, walk.name),
+        h('p', { class: 'muted' }, daySlots[0] ? fmtLong.format(daySlots[0].t) : '')),
+      h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: () => sheet.close() }, '✕')),
+    h('div', { class: 'day-picker' }, ...days.map(([k, ds]) =>
+      h('button', { 'aria-pressed': String(k === open.day), onclick: () => { open.day = k; renderDetail(); } },
+        fmtWeekday.format(ds[0].t)))),
+    walk.tideStation
+      ? h('p', { class: 'tide' }, lows.length
+          ? `Low water ${lows.map(e => fmtTime.format(e.t)).join(' and ')}`
+          : 'No low water this day')
+      : '',
+    lit.length
+      ? h('ol', { class: 'hours' }, ...lit.map(s => h('li', {},
+          h('span', { class: 'time' }, fmtTime.format(s.t)),
+          chip(s.score),
+          h('span', { class: 'why' }, s.reasons.join(' · ')))))
+      : h('p', { class: 'muted' }, 'No daylight hours left this day.'),
+    walk.notes ? h('p', { class: 'note' }, walk.notes) : '',
+    walk.tideStation ? offsetControl(walk) : ''));
+}
+
+// Tide offset stepper: ± 5 minutes, saved for this walk on this device.
+function offsetControl(walk) {
+  const saved = walk.tideOffsetMin ?? 0;
+  let value = saved;
+  const label = v => (v === 0 ? '0 min' : `${v > 0 ? '+' : '−'}${Math.abs(v)} min`);
+  const out = h('output', {}, label(value));
+  const save = h('button', { class: 'pill', disabled: true, onclick: () => handlers.onOffsetChange(walk.id, value) }, 'Save');
+  const step = delta => () => {
+    value += delta;
+    out.textContent = label(value);
+    save.disabled = value === saved;
+  };
+  return h('div', { class: 'offset' },
+    h('div', {},
+      h('strong', {}, 'Tide offset'),
+      h('p', { class: 'muted' }, 'Later (+) or earlier (−) here than at the tide station.')),
+    h('div', { class: 'stepper' },
+      h('button', { 'aria-label': '5 minutes earlier', onclick: step(-5) }, '−'),
+      out,
+      h('button', { 'aria-label': '5 minutes later', onclick: step(5) }, '+')),
+    save);
+}
+
+export function showUpdatePrompt(apply) {
+  const toast = $('update');
+  const button = toast.querySelector('button');
+  toast.hidden = false;
+  button.onclick = () => {
+    button.disabled = true;
+    button.textContent = 'Updating…';
+    apply();
+  };
+}
+
+function chip(score) {
+  return h('span', { class: 'chip', 'data-b': band(score) }, score ? String(score) : '–');
 }
 
 function groupBy(items, keyOf) {
@@ -109,13 +210,23 @@ function groupBy(items, keyOf) {
   return map;
 }
 
-// h('tag', {attrs, onclick…}, ...children): children may be strings or nodes.
+// h('tag', {attrs, onclick…}, ...children). Children may be strings or nodes; strings
+// become text. Attributes set to false/null are left off.
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
   }
   el.append(...children);
   return el;
 }
+
+// Close the sheet when tapping the dimmed backdrop around it.
+$('detail').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+});
+
+// Keep LAST_HOUR in the strip's column count (css uses --hours).
+document.documentElement.style.setProperty('--hours', String(LAST_HOUR - FIRST_HOUR + 1));
