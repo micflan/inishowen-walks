@@ -5,7 +5,8 @@
 // Every result carries short reasons, so you can see why an hour scored as it did.
 
 export const RULES = {
-  maxGustKmh: 50,
+  maxGustKmh: 50,      // default gust limit; a walk can set its own maxGustKmh in walks.json
+  calmScaleKmh: 50,    // mean wind at which calm marks reach zero (same for every walk)
   maxRainMmPerHour: 1,
   lowTideFullMin: 120, // within this many minutes of low water: full tide marks
   lowTideZeroMin: 240, // tide marks fall to zero by this distance
@@ -14,7 +15,7 @@ export const RULES = {
 const WEIGHTS = { dry: 0.4, calm: 0.3, tide: 0.3 };
 
 /**
- * @param walk   { needsLowTide: boolean }
+ * @param walk   { needsLowTide: boolean, maxGustKmh?: number }
  * @param input  { light: boolean,
  *                 weather: { precip, precipProb, wind, gust } | null,
  *                 lowTideMin: minutes to nearest low water | null }
@@ -23,15 +24,16 @@ const WEIGHTS = { dry: 0.4, calm: 0.3, tide: 0.3 };
 export function scoreHour(walk, { light, weather, lowTideMin }) {
   if (!light) return { score: 0, reasons: ['dark'] };
   if (!weather) return { score: 0, reasons: ['no forecast'] };
-  if (weather.gust > RULES.maxGustKmh) {
-    return { score: 0, reasons: [`gusts ${Math.round(weather.gust)} km/h`] };
+  const gustLimit = walk.maxGustKmh ?? RULES.maxGustKmh;
+  if (weather.gust > gustLimit) {
+    return { score: 0, reasons: [`gusts ${Math.round(weather.gust)} km/h (limit ${gustLimit})`] };
   }
   if (weather.precip > RULES.maxRainMmPerHour) {
     return { score: 0, reasons: [`rain ${weather.precip} mm/h`] };
   }
 
   const dry = 1 - (weather.precipProb ?? 0) / 100;
-  const calm = clamp01(1 - weather.wind / RULES.maxGustKmh);
+  const calm = clamp01(1 - weather.wind / RULES.calmScaleKmh);
   const reasons = [`${weather.precipProb ?? '?'}% chance of rain`, `wind ${Math.round(weather.wind)} km/h`];
 
   if (!walk.needsLowTide) {

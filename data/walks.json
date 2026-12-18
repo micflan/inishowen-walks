@@ -33,6 +33,7 @@
     "tideStation": "IENWBWC230_0000_0100_MODELLED",
     "tideOffsetMin": 0,
     "needsLowTide": true,
+    "maxGustKmh": 60,
     "notes": "No station inside Lough Foyle. Offset unknown: calibrate by observation."
   },
   {
@@ -42,6 +43,7 @@
     "tideStation": "Malin_Head",
     "tideOffsetMin": 0,
     "needsLowTide": false,
+    "maxGustKmh": 45,
     "notes": "Clifftop: tide shown for interest only."
   },
   {
@@ -51,6 +53,7 @@
     "tideStation": null,
     "tideOffsetMin": 0,
     "needsLowTide": false,
+    "maxGustKmh": 45,
     "notes": "Hill walk: summit coordinates approximate; wind matters more up top."
   }
 ]

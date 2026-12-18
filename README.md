@@ -21,7 +21,7 @@ node --test                   # unit tests for scoring and tide maths
 
 | File | Does |
 |---|---|
-| `data/walks.json` | Your walks: location, tide station, tide offset, whether low tide matters |
+| `data/walks.json` | Your walks: location, tide station, tide offset, whether low tide matters, optional gust limit (`maxGustKmh`) |
 | `js/main.js` | Wires it together: load → fetch → score → render |
 | `js/walks.js` | Loads walks.json; offsets saved in the app override it (localStorage) |
 | `js/tides.js` | Marine Institute ERDDAP → list of high/low extremes; offset, height, nearest low |

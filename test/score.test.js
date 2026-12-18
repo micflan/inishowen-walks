@@ -32,3 +32,12 @@ test('tide score: full near low, zero far from it, linear between', () => {
   assert.equal(tideScore(180), 0.5);
   assert.equal(tideScore(300), 0);
 });
+
+test('a walk can set its own gust limit', () => {
+  const gusty = { ...calmDry, gust: 55 };
+  assert.equal(scoreHour(hill, { light: true, weather: gusty, lowTideMin: null }).score, 0); // default 50
+  assert.ok(scoreHour({ ...hill, maxGustKmh: 60 }, { light: true, weather: gusty, lowTideMin: null }).score > 0);
+  const strict = scoreHour({ ...hill, maxGustKmh: 40 }, { light: true, weather: { ...calmDry, gust: 45 }, lowTideMin: null });
+  assert.equal(strict.score, 0);
+  assert.deepEqual(strict.reasons, ['gusts 45 km/h (limit 40)']);
+});
