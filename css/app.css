@@ -189,28 +189,61 @@ section > h2, .section-head { margin-bottom: 10px; }
 }
 .strip i { border-radius: 1px; }
 
-/* Sheet (hour-by-hour) */
+/* Sheet (hour-by-hour). Behaviour is in js/sheet.js:
+   --drag is how far it's being dragged down; .dragging while a finger holds it;
+   .closing while it slides away. */
+
+html.sheet-open, html.sheet-open body { overflow: hidden; } /* page behind stays still */
 
 .sheet {
   width: 100%;
   max-width: 680px;
-  max-height: 88dvh;
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + 12px));
   margin: auto auto 0;
   padding: 0;
   border: 0;
   border-radius: 20px 20px 0 0;
   background: var(--card);
   color: var(--ink);
+  overflow: hidden;
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
+  transform: translateY(var(--drag, 0px));
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.sheet::backdrop { background: rgb(0 0 0 / 0.4); }
-.sheet[open] { animation: rise 0.2s ease-out; }
-@keyframes rise { from { transform: translateY(24px); opacity: 0.6; } }
+.sheet[open] { display: flex; flex-direction: column; animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sheet.dragging { transition: none; }
+.sheet.closing { animation: sink 0.2s ease-in forwards; }
+.sheet::backdrop { background: rgb(0 0 0 / 0.4); animation: fade-in 0.3s ease-out; }
+.sheet.closing::backdrop { animation: fade-out 0.2s ease-in forwards; }
 
-.sheet-body { padding: 16px 16px max(20px, env(safe-area-inset-bottom)); }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes sink { from { transform: translateY(var(--drag, 0px)); } to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.sheet-body { display: flex; flex-direction: column; min-height: 0; flex: 1; outline: none; }
+
+.sheet-top {
+  flex: none;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--line);
+  touch-action: pan-x; /* vertical drags here move the sheet */
+}
+.grabber { width: 36px; height: 5px; margin: 0 auto 10px; border-radius: 3px; background: var(--line); }
+
+.sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px max(20px, env(safe-area-inset-bottom));
+}
+
 .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .sheet-head h2 { font-size: 1.2rem; }
 
-.day-picker { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px 4px; }
+.day-picker { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 0 16px; }
+.day-picker::-webkit-scrollbar { display: none; }
 .day-picker button {
   flex: none;
   min-width: 52px;
@@ -287,9 +320,11 @@ section > h2, .section-head { margin-bottom: 10px; }
   body { padding-top: max(24px, env(safe-area-inset-top)); }
   h1 { font-size: 1.6rem; }
   .sheet { margin: auto; border-radius: 20px; }
+  .sheet .grabber { display: none; }
   .day .best, .strip { max-width: 56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet[open], .icon-btn.spinning svg { animation: none; }
+  .sheet[open], .sheet::backdrop, .icon-btn.spinning svg { animation: none; }
+  .sheet { transition: none; }
 }

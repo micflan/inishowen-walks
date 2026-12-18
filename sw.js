@@ -7,7 +7,7 @@
 // Tide and weather requests (other sites) aren't touched here: the app caches that data
 // itself in localStorage (js/cache.js), with its own "stale" handling.
 
-const VERSION = '2026-12-18.1';
+const VERSION = '2026-12-18.2';
 const CACHE = `iwp-shell-${VERSION}`;
 
 const SHELL = [
@@ -23,6 +23,7 @@ const SHELL = [
   'js/main.js',
   'js/pwa.js',
   'js/score.js',
+  'js/sheet.js',
   'js/tides.js',
   'js/ui.js',
   'js/walks.js',

@@ -3,6 +3,7 @@
 // Colours live in css/app.css: elements just carry a score band in data-b (0–4).
 
 import { TZ, FIRST_HOUR, LAST_HOUR } from './config.js';
+import { makeSheet } from './sheet.js';
 
 const fmtTime = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 const fmtWeekday = new Intl.DateTimeFormat('en-IE', { timeZone: TZ, weekday: 'short' });
@@ -18,6 +19,7 @@ const $ = id => document.getElementById(id);
 let results = [];
 let handlers = {};
 let open = null; // { walkId, day } shown in the sheet
+const sheet = makeSheet($('detail'));
 
 // Score → colour band: 0 ruled out, then four steps.
 const band = s => (s === 0 ? 0 : s < 40 ? 1 : s < 60 ? 2 : s < 80 ? 3 : 4);
@@ -120,13 +122,12 @@ function walkMeta(walk) {
 function openDetail(walkId, day) {
   open = { walkId, day };
   renderDetail();
-  const sheet = $('detail');
-  if (!sheet.open) sheet.showModal();
+  sheet.open();
 }
 
 // The sheet: day picker, low water times, daylight hours with scores, notes, tide offset.
 function renderDetail() {
-  const sheet = $('detail');
+  const dialog = $('detail');
   const result = results.find(r => r.walk.id === open.walkId);
   if (!result) { sheet.close(); return; }
   const { walk, slots, extremes } = result;
@@ -137,16 +138,16 @@ function renderDetail() {
   const lit = daySlots.filter(s => s.reasons[0] !== 'dark');
   const lows = extremes.filter(e => e.type === 'LOW' && dayKey(e.t) === open.day);
 
+  // Re-drawing the same day (e.g. after saving an offset) keeps the scroll position.
+  const oldScroller = dialog.querySelector('.sheet-scroll');
+  const keepScroll = dialog.dataset.day === open.day && dialog.dataset.walk === open.walkId
+    ? oldScroller?.scrollTop ?? 0 : 0;
+  dialog.dataset.day = open.day;
+  dialog.dataset.walk = open.walkId;
+
   // Everything sits in .sheet-body, so a click on the <dialog> itself means the backdrop.
-  sheet.replaceChildren(h('div', { class: 'sheet-body' },
-    h('div', { class: 'sheet-head' },
-      h('div', {},
-        h('h2', { id: 'detail-title' }, walk.name),
-        h('p', { class: 'muted' }, daySlots[0] ? fmtLong.format(daySlots[0].t) : '')),
-      h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: () => sheet.close() }, '✕')),
-    h('div', { class: 'day-picker' }, ...days.map(([k, ds]) =>
-      h('button', { 'aria-pressed': String(k === open.day), onclick: () => { open.day = k; renderDetail(); } },
-        fmtWeekday.format(ds[0].t)))),
+  // .sheet-top stays put; .sheet-scroll scrolls underneath it.
+  const scroller = h('div', { class: 'sheet-scroll' },
     walk.tideStation
       ? h('p', { class: 'tide' }, lows.length
           ? `Low water ${lows.map(e => fmtTime.format(e.t)).join(' and ')}`
@@ -159,7 +160,24 @@ function renderDetail() {
           h('span', { class: 'why' }, s.reasons.join(' · ')))))
       : h('p', { class: 'muted' }, 'No daylight hours left this day.'),
     walk.notes ? h('p', { class: 'note' }, walk.notes) : '',
-    walk.tideStation ? offsetControl(walk) : ''));
+    walk.tideStation ? offsetControl(walk) : '');
+
+  dialog.replaceChildren(h('div', { class: 'sheet-body', tabindex: '-1' },
+    h('div', { class: 'sheet-top' },
+    h('div', { class: 'grabber', 'aria-hidden': 'true' }),
+    h('div', { class: 'sheet-head' },
+      h('div', {},
+        h('h2', { id: 'detail-title' }, walk.name),
+        h('p', { class: 'muted' }, daySlots[0] ? fmtLong.format(daySlots[0].t) : '')),
+      h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: () => sheet.close() }, '✕')),
+    h('div', { class: 'day-picker' }, ...days.map(([k, ds]) =>
+      h('button', { 'aria-pressed': String(k === open.day), onclick: () => { open.day = k; renderDetail(); } },
+        fmtWeekday.format(ds[0].t))))),
+    scroller));
+  scroller.scrollTop = keepScroll;
+
+  // Keep the chosen day visible in the picker.
+  dialog.querySelector('.day-picker [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 // Tide offset stepper: ± 5 minutes, saved for this walk on this device.
@@ -222,11 +240,6 @@ function h(tag, attrs, ...children) {
   el.append(...children);
   return el;
 }
-
-// Close the sheet when tapping the dimmed backdrop around it.
-$('detail').addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
 
 // Keep LAST_HOUR in the strip's column count (css uses --hours).
 document.documentElement.style.setProperty('--hours', String(LAST_HOUR - FIRST_HOUR + 1));
