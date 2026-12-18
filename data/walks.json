@@ -1,0 +1,56 @@
+[
+  {
+    "id": "shroove",
+    "name": "Shroove strand",
+    "lat": 55.226, "lon": -6.937,
+    "tideStation": "IENWBWC230_0000_0100_MODELLED",
+    "tideOffsetMin": 0,
+    "needsLowTide": true,
+    "notes": "Station sits at the Foyle mouth beside the beach; offset should be ~0."
+  },
+  {
+    "id": "culdaff",
+    "name": "Culdaff beach",
+    "lat": 55.288, "lon": -7.163,
+    "tideStation": "IENWBWC230_0000_0200_MODELLED",
+    "tideOffsetMin": 0,
+    "needsLowTide": true,
+    "notes": "Coordinates approximate - check."
+  },
+  {
+    "id": "lisfannon",
+    "name": "Lisfannon beach",
+    "lat": 55.105, "lon": -7.478,
+    "tideStation": "Buncranna",
+    "tideOffsetMin": 0,
+    "needsLowTide": true,
+    "notes": "Coordinates approximate. An EPA station on the Swilly may be closer."
+  },
+  {
+    "id": "muff-shore",
+    "name": "Muff shore",
+    "lat": 55.067, "lon": -7.268,
+    "tideStation": "IENWBWC230_0000_0100_MODELLED",
+    "tideOffsetMin": 0,
+    "needsLowTide": true,
+    "notes": "No station inside Lough Foyle. Offset unknown: calibrate by observation."
+  },
+  {
+    "id": "malin-head",
+    "name": "Malin Head (Banba's Crown)",
+    "lat": 55.381, "lon": -7.373,
+    "tideStation": "Malin_Head",
+    "tideOffsetMin": 0,
+    "needsLowTide": false,
+    "notes": "Clifftop: tide shown for interest only."
+  },
+  {
+    "id": "slieve-snaght",
+    "name": "Slieve Snaght",
+    "lat": 55.197, "lon": -7.334,
+    "tideStation": null,
+    "tideOffsetMin": 0,
+    "needsLowTide": false,
+    "notes": "Hill walk: summit coordinates approximate; wind matters more up top."
+  }
+]

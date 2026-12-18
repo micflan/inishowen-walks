@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inishowen walk planner</title>
+  <link rel="stylesheet" href="css/app.css">
+  <!-- SunCalc is a classic script: it defines window.SunCalc for daylight.js -->
+  <script src="vendor/suncalc.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Inishowen walk planner</h1>
+    <p id="status">Loading…</p>
+  </header>
+  <main>
+    <section>
+      <h2>Best windows this week</h2>
+      <ol id="best"></ol>
+    </section>
+    <section>
+      <h2>Walks</h2>
+      <div id="week"></div>
+    </section>
+    <section id="detail" hidden></section>
+  </main>
+</body>
+</html>
