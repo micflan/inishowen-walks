@@ -37,6 +37,15 @@
     "notes": "No station inside Lough Foyle. Offset unknown: calibrate by observation."
   },
   {
+    "id": "five-finger-strand",
+    "name": "Five Finger Strand",
+    "lat": 55.343, "lon": -7.310,
+    "tideStation": "Malin_Head",
+    "tideOffsetMin": 0,
+    "needsLowTide": true,
+    "notes": "Coordinates approximate - check. Malin Head is the nearest station, a few km north; offset should be small."
+  },
+  {
     "id": "malin-head",
     "name": "Malin Head (Banba's Crown)",
     "lat": 55.381, "lon": -7.373,
