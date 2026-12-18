@@ -186,7 +186,7 @@ function offsetControl(walk) {
   let value = saved;
   const label = v => (v === 0 ? '0 min' : `${v > 0 ? '+' : '−'}${Math.abs(v)} min`);
   const out = h('output', {}, label(value));
-  const save = h('button', { class: 'pill', disabled: true, onclick: () => handlers.onOffsetChange(walk.id, value) }, 'Save');
+  const save = h('button', { class: 'main', disabled: true, onclick: () => handlers.onOffsetChange(walk.id, value) }, 'Save');
   const step = delta => () => {
     value += delta;
     out.textContent = label(value);
@@ -203,15 +203,23 @@ function offsetControl(walk) {
     save);
 }
 
+// Slides the update notice up. Later hides it until the next check offers it again.
 export function showUpdatePrompt(apply) {
   const toast = $('update');
-  const button = toast.querySelector('button');
-  toast.hidden = false;
-  button.onclick = () => {
-    button.disabled = true;
-    button.textContent = 'Updating…';
+  const reload = toast.querySelector('[data-reload]');
+  const later = toast.querySelector('[data-later]');
+  const setShown = shown => {
+    toast.classList.toggle('show', shown);
+    toast.setAttribute('aria-hidden', String(!shown));
+    for (const b of [reload, later]) b.tabIndex = shown ? 0 : -1;
+  };
+  setShown(true);
+  reload.onclick = () => {
+    reload.disabled = true;
+    reload.textContent = 'Updating…';
     apply();
   };
+  later.onclick = () => setShown(false);
 }
 
 function chip(score) {

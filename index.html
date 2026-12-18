@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inishowen walk planner</title>
   <meta name="description" content="Best times this week for walks around Inishowen, from tides, daylight and the forecast.">
-  <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e1a1c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#22243d">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Walks">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -19,9 +18,16 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+  <div id="topStrip"></div>
   <header class="top">
     <div>
-      <h1>Inishowen walks</h1>
+      <h1>
+        <span class="name">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="6" r="3.2"/><path d="M1 11.2c1.2-.9 2.3-.9 3.5 0s2.3.9 3.5 0 2.3-.9 3.5 0 2.3.9 3.5 0v1.8c-1.2.9-2.3.9-3.5 0s-2.3-.9-3.5 0-2.3.9-3.5 0-2.3-.9-3.5 0z"/></svg>
+          Inishowen walks
+        </span>
+        <span class="tag">Best times to walk this week</span>
+      </h1>
       <p id="status" class="status" role="status">Loading…</p>
     </div>
     <div class="actions">
@@ -51,9 +57,10 @@
 
   <dialog id="detail" class="sheet" aria-labelledby="detail-title"></dialog>
 
-  <div id="update" class="toast" role="status" hidden>
-    <span>New version available</span>
-    <button class="pill">Reload</button>
+  <div id="update" class="toast" role="status" aria-hidden="true">
+    <p>New version available</p>
+    <button class="quiet" data-later tabindex="-1">Later</button>
+    <button class="main" data-reload tabindex="-1">Reload</button>
   </div>
 </body>
 </html>
